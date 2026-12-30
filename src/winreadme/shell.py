@@ -1,8 +1,8 @@
 """Split shell examples into commands, without ever running them."""
 
 import re
-from dataclasses import dataclass
-from typing import Iterator, List, Tuple
+from dataclasses import dataclass, replace
+from typing import Iterator, List, Optional, Tuple
 
 from .labels import is_unix_only
 from .markdown import Block
@@ -98,6 +98,8 @@ class Command:
     continued: bool = False
     # True when a comment beside it says it is for macOS or Linux
     unix_only: bool = False
+    # Lines between a heredoc marker and its closing word. None when there is no heredoc.
+    heredoc: Optional[Tuple[str, ...]] = None
 
     @property
     def segments(self) -> List[str]:
@@ -107,6 +109,15 @@ class Command:
     @property
     def operators(self) -> List[str]:
         return split_operators(self.text)[1]
+
+
+def _heredoc(code: str):
+    """Return the heredoc marker, ignoring "<<" inside quotes and "<<<"."""
+    plain = {i for i, outside in _scan(code) if outside}
+    for match in _HEREDOC.finditer(code):
+        if match.start() in plain:
+            return match
+    return None
 
 
 def read_commands(block: Block) -> List[Command]:
@@ -119,13 +130,19 @@ def read_commands(block: Block) -> List[Command]:
     commands: List[Command] = []
     unix_comment = False
     heredoc_end = ""
+    heredoc_body: List[str] = []
     i = 0
     while i < len(lines):
         number, text = lines[i]
         i += 1
         if heredoc_end:
             if text.strip() == heredoc_end:
+                if commands:
+                    commands[-1] = replace(commands[-1], heredoc=tuple(heredoc_body))
                 heredoc_end = ""
+                heredoc_body = []
+            else:
+                heredoc_body.append(text)
             continue
         if not text.strip():
             unix_comment = False
@@ -154,9 +171,10 @@ def read_commands(block: Block) -> List[Command]:
                     i = end + 1
                     break
 
-        heredoc = _HEREDOC.search(code)
+        heredoc = _heredoc(code)
         if heredoc:
             heredoc_end = heredoc.group(2)
+            heredoc_body = []
         commands.append(
             Command(
                 text=code,
