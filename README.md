@@ -72,7 +72,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: python -m pip install https://github.com/roggzy/winreadme/archive/refs/heads/main.zip
-      - run: winreadme .
+      - run: winreadme --format github .
 ```
 
 ## What it finds
