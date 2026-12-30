@@ -84,6 +84,7 @@ jobs:
 | `chmod-execute` | `chmod +x run.sh` | Not needed |
 | `dev-null` | `npm test 2>/dev/null` | `npm test 2>$null` |
 | `export` | `export KEY=abc` | `$env:KEY = "abc"` |
+| `grep` | `grep error app.log` | `Select-String error app.log` |
 | `inline-variable` | `PORT=3000 npm start` | `$env:PORT = "3000"`, then `npm start` |
 | `line-continuation` | A line ending in `\` | One long line |
 | `mkdir-several` | `mkdir -p logs data` | `mkdir logs, data` |
