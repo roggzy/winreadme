@@ -41,10 +41,10 @@ class Finding:
     note: str = ""
 
 
-def check_text(text: str, path: str = "README.md") -> List[Finding]:
-    """Check one Markdown document."""
+def check_text(text: str, path: str = "README.md", disabled=()) -> List[Finding]:
+    """Check one Markdown document. Rules named in disabled are skipped."""
     blocks = parse_blocks(text)
-    rules = load_rules()
+    rules = [rule for rule in load_rules() if rule.id not in disabled]
     findings = []
     for block in blocks:
         if _is_for_unix(block) or _has_windows_version(block, blocks):

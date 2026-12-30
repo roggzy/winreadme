@@ -50,7 +50,7 @@ def format_finding(finding: Finding) -> str:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    """Return 0 when all is well, 1 for problems found, 2 for a wrong path."""
+    """Return 0 when all is well, 1 for problems found, 2 for a bad path or rule."""
     parser = argparse.ArgumentParser(
         prog="winreadme",
         description="Find README commands that break in Windows PowerShell.",
@@ -59,9 +59,23 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument(
         "--format", choices=["text", "json"], default="text", help="report format (default: text)"
     )
+    parser.add_argument(
+        "--disable",
+        action="append",
+        default=[],
+        metavar="RULE",
+        help="turn off a rule; use more than once for several rules",
+    )
     parser.add_argument("--list-rules", action="store_true", help="show every rule and exit")
     parser.add_argument("--version", action="version", version=f"winreadme {__version__}")
     options = parser.parse_args(argv)
+
+    known = {rule.id for rule in load_rules()}
+    unknown = [name for name in options.disable if name not in known]
+    if unknown:
+        names = ", ".join(f'"{name}"' for name in unknown)
+        print(f"winreadme: unknown rule {names}", file=sys.stderr)
+        return 2
 
     # Never crash on an emoji in an old Windows terminal.
     if hasattr(sys.stdout, "reconfigure"):
@@ -86,7 +100,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     findings: List[Finding] = []
     for document in documents:
         text = document.read_text(encoding="utf-8-sig", errors="replace")
-        findings += check_text(text, str(document))
+        findings += check_text(text, str(document), options.disable)
 
     if options.format == "json":
         print(json.dumps([asdict(finding) for finding in findings]))

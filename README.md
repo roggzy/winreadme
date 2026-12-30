@@ -42,7 +42,21 @@ With no file or folder, it checks the current folder. If your terminal can't fin
 `winreadme`, use `python -m winreadme` instead.
 
 The exit code is `0` when everything is fine, `1` when it found problems, and `2`
-when it couldn't find a file. That lets automated checks pass or fail on it.
+when it couldn't find a file or a `--disable` name is not a rule. That lets
+automated checks pass or fail on it.
+
+### Turn off a rule
+
+Some projects don't want every rule. For example, a project that asks for
+PowerShell 7 can use `&&`.
+
+```shell
+winreadme --disable and-operator --disable sudo README.md
+```
+
+Use `--disable` once for each rule to turn off. The names are the ones in the
+table below, and in `winreadme --list-rules`. An unknown name prints an error
+and exits with code `2`.
 
 ### Read the results in a script
 
