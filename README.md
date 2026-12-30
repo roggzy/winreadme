@@ -86,6 +86,7 @@ jobs:
 | `export` | `export KEY=abc` | `$env:KEY = "abc"` |
 | `inline-variable` | `PORT=3000 npm start` | `$env:PORT = "3000"`, then `npm start` |
 | `line-continuation` | A line ending in `\` | One long line |
+| `ls-la` | `ls -la` | `Get-ChildItem -Force` |
 | `mkdir-several` | `mkdir -p logs data` | `mkdir logs, data` |
 | `rm-force` | `rm -rf dist` | `Remove-Item -Recurse -Force dist` |
 | `sudo` | `sudo npm install -g app` | PowerShell opened as administrator |
