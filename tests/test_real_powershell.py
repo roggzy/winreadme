@@ -56,6 +56,7 @@ def run(command, folder):
         ("rm-force", "rm -f old.txt", "Test-Path old.txt", "False"),
         ("mkdir-several", "mkdir -p new1 new2/sub", "Test-Path new1, new2/sub", "True\nTrue"),
         ("touch", "touch a.txt b.txt", "Test-Path a.txt, b.txt -PathType Leaf", "True\nTrue"),
+        ("ls-la", "ls -la", "Write-Output listed", "listed"),
         ("activate-venv", "source venv/bin/activate", "", "activated"),
     ],
 )
