@@ -90,6 +90,7 @@ jobs:
 | `rm-force` | `rm -rf dist` | `Remove-Item -Recurse -Force dist` |
 | `sudo` | `sudo npm install -g app` | PowerShell opened as administrator |
 | `touch` | `touch .env` | `New-Item -ItemType File .env` |
+| `which` | `which python` | `(Get-Command python).Source` |
 
 The target is Windows PowerShell 5.1, because it comes with Windows. The newer
 PowerShell 7 has to be installed separately. It accepts `&&`, but most of the other

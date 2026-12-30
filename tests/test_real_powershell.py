@@ -57,6 +57,7 @@ def run(command, folder):
         ("mkdir-several", "mkdir -p new1 new2/sub", "Test-Path new1, new2/sub", "True\nTrue"),
         ("touch", "touch a.txt b.txt", "Test-Path a.txt, b.txt -PathType Leaf", "True\nTrue"),
         ("activate-venv", "source venv/bin/activate", "", "activated"),
+        ("which", "which cmd", "", "cmd.exe"),
     ],
 )
 def test_suggestion_works_where_the_original_fails(tmp_path, rule_id, command, proof, expected):
