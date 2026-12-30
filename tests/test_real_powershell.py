@@ -56,6 +56,7 @@ def run(command, folder):
         ("rm-force", "rm -f old.txt", "Test-Path old.txt", "False"),
         ("mkdir-several", "mkdir -p new1 new2/sub", "Test-Path new1, new2/sub", "True\nTrue"),
         ("touch", "touch a.txt b.txt", "Test-Path a.txt, b.txt -PathType Leaf", "True\nTrue"),
+        ("grep", "grep error app.log", "", "app.log:1:error"),
         ("activate-venv", "source venv/bin/activate", "", "activated"),
     ],
 )
@@ -63,6 +64,7 @@ def test_suggestion_works_where_the_original_fails(tmp_path, rule_id, command, p
     (tmp_path / "old1").mkdir()
     (tmp_path / "old2").mkdir()
     (tmp_path / "old.txt").touch()
+    (tmp_path / "app.log").write_text("error\n")
     scripts = tmp_path / "venv" / "Scripts"
     scripts.mkdir(parents=True)
     (scripts / "Activate.ps1").write_text("'activated'\n")

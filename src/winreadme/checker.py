@@ -18,7 +18,7 @@ WINDOWS_LANGUAGES = {"powershell", "ps", "ps1", "pwsh", "posh", "bat", "batch", 
 # A block with no language is only checked when it starts with one of these.
 COMMON_COMMANDS = {
     "bundle", "cargo", "cat", "cd", "chmod", "composer", "conda", "cp", "curl", "deno",
-    "docker", "docker-compose", "export", "gem", "gh", "git", "go", "ls", "make", "mkdir",
+    "docker", "docker-compose", "export", "gem", "gh", "git", "go", "grep", "ls", "make", "mkdir",
     "mv", "node", "npm", "npx", "pip", "pip3", "pipx", "pnpm", "poetry", "python",
     "python3", "rm", "ruby", "source", "sudo", "touch", "uv", "wget", "yarn",
 }  # fmt: skip
