@@ -173,3 +173,29 @@ def test_list_rules(capsys):
 def test_rule_ids_are_unique():
     ids = [rule.id for rule in load_rules()]
     assert len(ids) == len(set(ids))
+
+
+def test_wildcard_pattern_checks_all_markdown_files(tmp_path, capsys, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    write(tmp_path, "docs/a.md", "```bash\ntouch a\n```\n")
+    write(tmp_path, "docs/sub/b.md", "```bash\ntouch b\n```\n")
+    write(tmp_path, "docs/notes.txt", "```bash\ntouch c\n```\n")
+    assert main(["docs/*.md"]) == 1
+    output = capsys.readouterr().out
+    assert "a.md" in output and "b.md" in output
+    assert "notes.txt" not in output
+    assert "Found 2 problems in 2 files." in output
+
+
+def test_wildcard_pattern_with_no_match_returns_2(tmp_path, capsys, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    write(tmp_path, "docs/a.md", "```bash\nnpm start\n```\n")
+    assert main(["docs/*.nope"]) == 2
+    assert "can't find docs/*.nope" in capsys.readouterr().err
+
+
+def test_literal_filename_with_bracket_still_works(tmp_path, capsys, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    path = write(tmp_path, "docs/a[1].md", "```bash\ntouch a\n```\n")
+    assert main([str(path)]) == 1
+    assert "a[1].md" in capsys.readouterr().out
