@@ -5,6 +5,7 @@ from typing import List, Optional, Tuple
 
 _ASSIGNMENT = re.compile(r"^([A-Za-z_]\w*)=(.*)$", re.DOTALL)
 _VARIABLE = re.compile(r"\$(?:\{(\w+)\}|([A-Za-z_]\w*))")
+_URL = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://")
 # PowerShell has these under the same name, so they can stay as they are.
 _SHARED_VARIABLES = {"HOME", "PWD"}
 
@@ -25,7 +26,8 @@ def _quote(name: str, value: str) -> str:
         return value  # single quotes mean the same thing in both shells
     if len(value) >= 2 and value[0] == value[-1] == '"':
         value = value[1:-1]
-    if name.endswith("PATH"):
+    # API_PATH can hold a URL, where the scheme and port need their colons.
+    if name.endswith("PATH") and not _URL.match(value):
         value = value.replace(":", ";")  # Windows separates folders with ";"
 
     def convert(match: "re.Match[str]") -> str:
