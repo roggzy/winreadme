@@ -7,7 +7,7 @@ from .labels import is_unix_only, is_windows_only, mentions_windows
 from .markdown import Block, parse_blocks
 from .powershell import read_assignment
 from .rules import Match, Rule, load_rules
-from .shell import Command, read_commands, replace_commands, split_comment, split_words
+from .shell import Command, read_commands, replace_commands, split_words
 
 SHELL_LANGUAGES = {
     "bash", "sh", "shell", "zsh", "fish", "ksh", "console", "terminal",
@@ -55,7 +55,7 @@ def check_text(text: str, path: str = "README.md") -> List[Finding]:
         if not _is_shell(block, commands) or _lists_settings(block, commands):
             continue
         for command in commands:
-            if command.unix_only or _uses_unix_only_command(command):
+            if command.unix_only or command.has_windows_version or _uses_unix_only_command(command):
                 continue
             matches = [
                 (rule, match)
@@ -142,14 +142,11 @@ def _same_section(block: Block, other: Block) -> bool:
 def _has_windows_version(block: Block, blocks: List[Block]) -> bool:
     """Look for Windows instructions that belong to this block.
 
-    A comment inside the block, or a following sentence with a Windows command,
-    replaces this block. A Windows block counts only when it is the block right
-    before or after this one, in the same section. A Windows note in some other
-    block belongs to that other block.
+    A following sentence with a Windows command replaces this block. A Windows
+    block counts only when it is right before or after this one, in the same
+    section. Comments inside a block belong to individual commands.
     """
     if mentions_windows(block.follow_up) and "`" in block.follow_up:
-        return True
-    if any(mentions_windows(split_comment(line)[1]) for _, line in block.lines):
         return True
     index = blocks.index(block)
     neighbors = []
