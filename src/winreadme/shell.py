@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from typing import Dict, Iterator, List, Tuple
 
-from .labels import is_unix_only
+from .labels import is_unix_only, mentions_windows
 from .markdown import Block
 
 _PROMPT = re.compile(r"^\s*(?:\([\w.-]+\)\s*)?(?:[\w.-]+@[\w.-]+:[^\s$%]+)?[$%❯➜]\s+")
@@ -115,6 +115,8 @@ class Command:
     continued: bool = False
     # True when a comment beside it says it is for macOS or Linux
     unix_only: bool = False
+    # True when a Windows alternative is beside the command or right below it
+    has_windows_version: bool = False
 
     @property
     def segments(self) -> List[str]:
@@ -174,12 +176,15 @@ def read_commands(block: Block) -> List[Command]:
         heredoc = _HEREDOC.search(code)
         if heredoc:
             heredoc_end = heredoc.group(2)
+        following = lines[i][1].lstrip() if i < len(lines) and not heredoc else ""
+        windows_note = following.startswith("#") and mentions_windows(following)
         commands.append(
             Command(
                 text=code,
                 line=number,
                 continued=continued,
                 unix_only=unix_comment or is_unix_only(comment),
+                has_windows_version=mentions_windows(comment) or windows_note,
             )
         )
     return commands

@@ -184,6 +184,19 @@ def test_comments_inside_a_block():
     assert len(findings("# macOS\nls\n\nexport KEY=abc")) == 1
 
 
+@pytest.mark.parametrize(
+    "example, line",
+    [
+        ("npm start  # also works on Windows\nexport KEY=abc", 3),
+        ("export KEY=abc\ntouch a.txt  # Windows: New-Item a.txt", 2),
+        ("source venv/bin/activate\n# Windows: venv\\Scripts\\activate\nexport KEY=abc", 4),
+    ],
+)
+def test_windows_comment_covers_only_its_command(example, line):
+    (result,) = findings(example)
+    assert (result.rule_id, result.line) == ("export", line)
+
+
 def test_skips_linux_package_managers():
     assert findings("sudo apt update && sudo apt install git") == []
     assert findings("brew install git && brew upgrade") == []
