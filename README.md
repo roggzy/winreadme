@@ -159,6 +159,7 @@ that changed.
 | `input-redirect` | `mysql app < schema.sql` | `Get-Content schema.sql \| mysql app` |
 | `json-quotes` | `curl.exe -d '{"a":1}' localhost` | `curl.exe -d '{\"a\":1}' localhost` |
 | `line-continuation` | A line ending in `\` | One long line |
+| `loop` | `for i in 1 2 3; do echo $i; done` | `foreach ($i in 1, 2, 3) { echo $i }` |
 | `mkdir-braces` | `mkdir -p src/{api,web}` | `mkdir src/api, src/web` |
 | `mkdir-several` | `mkdir -p logs data` | `mkdir logs, data` |
 | `open` | `open http://localhost:3000` | `Start-Process http://localhost:3000` |
