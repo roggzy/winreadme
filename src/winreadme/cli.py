@@ -2,6 +2,7 @@
 
 import argparse
 import codecs
+import glob
 import json
 import os
 import sys
@@ -101,15 +102,39 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"{rule.id:<20}{rule.message}")
         return 0
 
+    skipped = [Path(name.replace("\\", "/")).resolve() for name in options.exclude]
     documents: List[Path] = []
     for name in options.paths:
         if name == "-":
             continue
         path = Path(name)
-        if not path.exists():
+        if path.exists():
+            documents += find_documents(path, options.exclude)
+            continue
+        # PowerShell 5.1 passes wildcards through unexpanded (e.g. docs/*.md).
+        # Expand them locally, recursively for a wildcard filename, while literal
+        # names (including "[" in a filename) are handled by path.exists() above.
+        candidates = set(glob.glob(name, recursive=True))
+        if glob.has_magic(os.path.basename(name)):
+            parent = os.path.dirname(name) or "."
+            candidates.update(
+                glob.glob(os.path.join(parent, "**", os.path.basename(name)), recursive=True)
+            )
+        matches = sorted(
+            {Path(match) for match in candidates}
+        )
+        matches = [
+            match
+            for match in matches
+            if match.is_file()
+            and match.suffix.lower() in MARKDOWN_SUFFIXES
+            and not any(part in SKIPPED_FOLDERS for part in match.parts)
+            and not _excluded(match, skipped)
+        ]
+        if not matches:
             print(f"winreadme: can't find {name}", file=sys.stderr)
             return 2
-        documents += find_documents(path, options.exclude)
+        documents += matches
     from_command = "-" in options.paths
     if not documents and not from_command:
         print("winreadme: no Markdown files found", file=sys.stderr)
