@@ -115,6 +115,8 @@ class Command:
     continued: bool = False
     # True when a comment beside it says it is for macOS or Linux
     unix_only: bool = False
+    # Names that a loop sets, here or in an earlier command of the block
+    loop_names: frozenset = frozenset()
 
     @property
     def segments(self) -> List[str]:
@@ -126,6 +128,12 @@ class Command:
         return split_operators(self.text)[1]
 
 
+# "for NAME in a b" and "while read NAME"
+_LOOP_NAME = re.compile(
+    r"(?:^|[\s;])(?:for\s+(\w+)\s+in\s|while\s+(?:\w+=\s*)?read\s+(?:-r\s+)?(\w+))"
+)
+
+
 def read_commands(block: Block) -> List[Command]:
     lines = block.lines
     first = next((text.strip() for _, text in lines if text.strip()), "")
@@ -134,6 +142,7 @@ def read_commands(block: Block) -> List[Command]:
 
     has_prompts = any(_PROMPT.match(text) for _, text in lines)
     commands: List[Command] = []
+    loop_names: frozenset = frozenset()
     unix_comment = False
     heredoc_end = ""
     i = 0
@@ -174,12 +183,14 @@ def read_commands(block: Block) -> List[Command]:
         heredoc = _HEREDOC.search(code)
         if heredoc:
             heredoc_end = heredoc.group(2)
+        loop_names |= {a or b for a, b in _LOOP_NAME.findall(code)}
         commands.append(
             Command(
                 text=code,
                 line=number,
                 continued=continued,
                 unix_only=unix_comment or is_unix_only(comment),
+                loop_names=loop_names,
             )
         )
     return commands

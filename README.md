@@ -161,6 +161,7 @@ that changed.
 | `line-continuation` | A line ending in `\` | One long line |
 | `mkdir-braces` | `mkdir -p src/{api,web}` | `mkdir src/api, src/web` |
 | `mkdir-several` | `mkdir -p logs data` | `mkdir logs, data` |
+| `no-env-prefix` | `node app.js $API_URL` | `node app.js $env:API_URL` |
 | `open` | `open http://localhost:3000` | `Start-Process http://localhost:3000` |
 | `realpath` | `realpath notes.txt` | `(Resolve-Path notes.txt).Path` |
 | `rm-force` | `rm -rf dist` | `Remove-Item -Recurse -Force dist` |
