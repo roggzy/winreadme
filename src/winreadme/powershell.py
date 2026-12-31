@@ -8,6 +8,8 @@ _VARIABLE = re.compile(r"\$(?:\{(\w+)\}|([A-Za-z_]\w*))")
 _URL = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://")
 # PowerShell has these under the same name, so they can stay as they are.
 _SHARED_VARIABLES = {"HOME", "PWD"}
+# In bash, pairs of backslashes come first. Only an odd one escapes the dollar.
+_ESCAPES_AND_VARIABLES = re.compile(r"\\[\\$]|" + _VARIABLE.pattern)
 
 
 def read_assignment(word: str) -> Optional[Tuple[str, str]]:
@@ -26,17 +28,25 @@ def _quote(name: str, value: str) -> str:
         return value  # single quotes mean the same thing in both shells
     if len(value) >= 2 and value[0] == value[-1] == '"':
         value = value[1:-1]
+    elif value == "~" or value.startswith("~/"):
+        # Bash expands an unquoted home directory before storing the value.
+        value = "$HOME" + value[1:]
     # API_PATH can hold a URL, where the scheme and port need their colons.
     if name.endswith("PATH") and not _URL.match(value):
         value = value.replace(":", ";")  # Windows separates folders with ";"
 
     def convert(match: "re.Match[str]") -> str:
+        if match.group() == r"\$":
+            return "`$"  # PowerShell escapes a dollar sign with a backtick.
+        if match.group() == r"\\":
+            return "\\"
         variable = match.group(1) or match.group(2)
         if variable in _SHARED_VARIABLES:
             return f"${{{variable}}}" if value[match.end() :][:1] == ":" else f"${variable}"
         return f"${{env:{variable}}}"
 
-    converted = _VARIABLE.sub(convert, value)
+    pattern = _ESCAPES_AND_VARIABLES if r"\$" in value else _VARIABLE
+    converted = pattern.sub(convert, value)
     # Too shell-specific to translate safely, so show the shape instead.
     if any(mark in value for mark in ('"', "`", "$(", ":-")):
         return '"value"'

@@ -8,6 +8,7 @@ from winreadme.checker import check_text
     "command, expected",
     [
         ("VERSION=1.2.3", '$env:VERSION = "1.2.3"'),
+        ("ROOT=~", '$env:ROOT = "$HOME"'),
         ('NAME="Ada L"', '$env:NAME = "Ada L"'),
         ("A=1 B=2", '$env:A = "1"\n$env:B = "2"'),
     ],

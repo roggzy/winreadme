@@ -52,6 +52,7 @@ def run(command, folder):
         ("dev-null", "echo hello > /dev/null", "echo done", "done"),
         ("dev-null", "echo hello 2>/dev/null", "", "hello"),
         ("export", "export KEY=abc", "$env:KEY", "abc"),
+        ("export", "export GOPATH=~/go", '$env:GOPATH -eq "$HOME/go"', "True"),
         ("export", 'export PATH="$PATH:/extra"', "$env:PATH.EndsWith(';/extra')", "True"),
         ("export", 'export URL="$KEY:80"', "$env:URL", ":80"),
         ("set-variable", "KEY=abc", "$env:KEY", "abc"),
@@ -76,6 +77,8 @@ def run(command, folder):
         ("input-redirect", "findstr hello < names.txt 2>&1", "", "hello"),
         ("activate-venv", 'source "my env/bin/activate"', "", "activated"),
         ("activate-venv", "source venv/bin/activate", "", "activated"),
+        ("activate-venv", "source bin/activate", "", "activated"),
+        ("activate-venv", "source venv/bin/activate.fish", "", "activated"),
     ],
 )
 def test_suggestion_works_where_the_original_fails(tmp_path, rule_id, command, proof, expected):
@@ -87,7 +90,7 @@ def test_suggestion_works_where_the_original_fails(tmp_path, rule_id, command, p
     for folder in ("backup", "one", "two"):
         (tmp_path / folder).mkdir()
     (tmp_path / "names.txt").write_text("hello\n")
-    for folder in ("venv", "my env"):
+    for folder in (".", "venv", "my env"):
         scripts = tmp_path / folder / "Scripts"
         scripts.mkdir(parents=True)
         (scripts / "Activate.ps1").write_text("'activated'\n")
