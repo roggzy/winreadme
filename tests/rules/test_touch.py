@@ -1,5 +1,5 @@
 import pytest
-from helpers import suggestions
+from helpers import notes, suggestions
 
 
 @pytest.mark.parametrize(
@@ -11,6 +11,10 @@ from helpers import suggestions
 )
 def test_flags(command, expected):
     assert suggestions("touch", command) == [expected]
+
+
+def test_existing_file_note():
+    assert notes("touch", "touch .env") == ["Skip this step if the file already exists"]
 
 
 @pytest.mark.parametrize("command", ["npm run touch", "touch -d yesterday a.txt"])

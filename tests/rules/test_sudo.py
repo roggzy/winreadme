@@ -21,7 +21,6 @@ def test_leaves_alone(command):
     "command, expected",
     [
         ("sudo rm -rf dist", "Remove-Item -Recurse -Force dist"),
-        ("sudo touch a.txt", "New-Item -ItemType File a.txt"),
         ("sudo npm test 2>/dev/null", "npm test 2>$null"),
         ("sudo npm install -g app", "npm install -g app"),
     ],
@@ -29,6 +28,16 @@ def test_leaves_alone(command):
 def test_fixes_the_command_behind_sudo(command, expected):
     assert suggestions("sudo", command) == [expected]
     assert notes("sudo", command) == ['Open PowerShell with "Run as administrator" first']
+
+
+def test_keeps_both_notes_for_sudo_touch():
+    command = "sudo touch a.txt"
+    assert suggestions("sudo", command) == ["New-Item -ItemType File a.txt"]
+    expected_note = (
+        'Open PowerShell with "Run as administrator" first\n'
+        "Skip this step if the file already exists"
+    )
+    assert notes("sudo", command) == [expected_note]
 
 
 def test_fixes_it_inside_a_longer_command():
