@@ -7,6 +7,22 @@ _ASSIGNMENT = re.compile(r"^([A-Za-z_]\w*)=(.*)$", re.DOTALL)
 _VARIABLE = re.compile(r"\$(?:\{(\w+)\}|([A-Za-z_]\w*))")
 # PowerShell has these under the same name, so they can stay as they are.
 _SHARED_VARIABLES = {"HOME", "PWD"}
+_LITERAL_DOLLAR = "\x00"
+
+
+def _unescape_double_quoted(value: str) -> str:
+    """Remove the backslashes Bash treats specially inside double quotes."""
+    out = []
+    i = 0
+    while i < len(value):
+        if value[i] == "\\" and i + 1 < len(value) and value[i + 1] in '$`"\\':
+            next_char = value[i + 1]
+            out.append(_LITERAL_DOLLAR if next_char == "$" else next_char)
+            i += 2
+            continue
+        out.append(value[i])
+        i += 1
+    return "".join(out)
 
 
 def read_assignment(word: str) -> Optional[Tuple[str, str]]:
@@ -24,7 +40,7 @@ def _quote(name: str, value: str) -> str:
     if len(value) >= 2 and value[0] == value[-1] == "'":
         return value  # single quotes mean the same thing in both shells
     if len(value) >= 2 and value[0] == value[-1] == '"':
-        value = value[1:-1]
+        value = _unescape_double_quoted(value[1:-1])
     if name.endswith("PATH"):
         value = value.replace(":", ";")  # Windows separates folders with ";"
 
@@ -34,11 +50,38 @@ def _quote(name: str, value: str) -> str:
             return f"${{{variable}}}" if value[match.end() :][:1] == ":" else f"${variable}"
         return f"${{env:{variable}}}"
 
-    converted = _VARIABLE.sub(convert, value)
     # Too shell-specific to translate safely, so show the shape instead.
     if any(mark in value for mark in ('"', "`", "$(", ":-")):
         return '"value"'
-    return f'"{converted}"'
+
+    matches = list(_VARIABLE.finditer(value))
+    literal_dollar = _LITERAL_DOLLAR in value
+    if not literal_dollar:
+        for i, char in enumerate(value):
+            if char == "$" and not any(m.start() <= i < m.end() for m in matches):
+                literal_dollar = True
+                break
+    if literal_dollar and not matches:
+        plain = value.replace(_LITERAL_DOLLAR, "$").replace("'", "''")
+        return f"'{plain}'"
+
+    converted = []
+    i = 0
+    while i < len(value):
+        char = value[i]
+        if char == _LITERAL_DOLLAR:
+            converted.append("`$")
+            i += 1
+        elif char == "$" and (match := _VARIABLE.match(value, i)):
+            converted.append(convert(match))
+            i = match.end()
+        elif char == "$":
+            converted.append("`$")  # a literal dollar must not expand in PowerShell
+            i += 1
+        else:
+            converted.append(char)
+            i += 1
+    return f'"{"".join(converted)}"'
 
 
 # Commands that run inside PowerShell, so nothing happens to their text on the way

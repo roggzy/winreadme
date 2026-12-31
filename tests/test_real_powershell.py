@@ -54,6 +54,7 @@ def run(command, folder):
         ("export", "export KEY=abc", "$env:KEY", "abc"),
         ("export", 'export PATH="$PATH:/extra"', "$env:PATH.EndsWith(';/extra')", "True"),
         ("export", 'export URL="$KEY:80"', "$env:URL", ":80"),
+        ("export", r'export PRICE="\$5"', "$env:PRICE", "$5"),
         ("set-variable", "KEY=abc", "$env:KEY", "abc"),
         ("inline-variable", "KEY=abc cmd /c echo hello", "$env:KEY", "hello\nabc"),
         ("and-operator", "echo one && echo two", "", "one\ntwo"),

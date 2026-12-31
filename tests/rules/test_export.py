@@ -11,6 +11,8 @@ from helpers import suggestions
         ("export A=1 B=2", '$env:A = "1"\n$env:B = "2"'),
         ("export API_KEY=<your key>", '$env:API_KEY = "<your key>"'),
         ('export PATH="$HOME/bin:$PATH"', '$env:PATH = "$HOME/bin;${env:PATH}"'),
+        (r'export PRICE="\$5"', "$env:PRICE = '$5'"),
+        ('export PRICE="$HOME/bin"', '$env:PRICE = "$HOME/bin"'),
         ("export URL=http://localhost:3000", '$env:URL = "http://localhost:3000"'),
         ("export NOW=$(date)", '$env:NOW = "value"'),
         ("export $(cat .env | xargs)", '$env:NAME = "value"'),
