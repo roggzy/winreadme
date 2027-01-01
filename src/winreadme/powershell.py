@@ -59,8 +59,13 @@ OWN_COMMANDS = {
 JSON_NOTE = (
     r"""PowerShell doesn't know \" inside double quotes. Write \`" there, and $env:NAME for $NAME"""
 )
+PIECES_NOTE = (
+    r"""Put the JSON in one pair of double quotes, with \`" for each " and $env:NAME for $NAME"""
+)
 _JSON = re.compile(r'\s*[\[{].*"', re.DOTALL)
 _QUOTED = re.compile(r"""\\.|'[^']*'|"(?:\\.|[^"\\])*\"""", re.DOTALL)
+# The same word goes on behind a closing quote.
+_JOINED = re.compile(r"[^\s)<>]")
 # What a backslash is for inside double quotes in bash. In front of anything else it stays.
 _ESCAPED = re.compile(r"""\\(["\\$`])""")
 
@@ -71,25 +76,30 @@ def escape_json(text: str) -> str:
 
 
 def json_note(text: str) -> str:
-    """Advice for JSON in double quotes that has a variable in it."""
-    return JSON_NOTE if any(_escape(match) is None for match in _QUOTED.finditer(text)) else ""
+    """Advice for JSON that has a variable in it, or goes on behind its closing quote."""
+    for match in _QUOTED.finditer(text):
+        if _escape(match) is None:
+            return JSON_NOTE if match.group()[0] == '"' else PIECES_NOTE
+    return ""
 
 
 def _escape(match: "re.Match[str]") -> Optional[str]:
-    """Rewrite one quoted text if it is JSON. None means that it has a variable in it."""
+    """Rewrite one quoted text if it is JSON. None means that this can't be done for it alone."""
     quoted = match.group()
     json = quoted[1:-1]
+    joined = _JOINED.match(match.string, match.end())
     if quoted[0] == '"':
         rest = _ESCAPED.sub("", json)
         json = _ESCAPED.sub(r"\1", json)
         if json.startswith("[^"):
             return quoted  # a regex such as "[^\" ]"
-        joined = re.match(r"[^\s)]", match.string[match.end() :])
         if _JSON.match(json) and (joined or "$" in rest or "`" in rest):
             return None
     # Leave it alone when somebody escaped it already.
     if not _JSON.match(json) or re.search(r"""[\[{]\s*\\\"""", json):
         return quoted
+    if joined:
+        return quoted if json.startswith("[^") else None
     # With no space outside the quotes, PowerShell splits the text at those inside them.
     # JSON ignores one behind the bracket. In a regex such as [^" ] it would change the meaning.
     parts = json.split('"')
