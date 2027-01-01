@@ -5,10 +5,11 @@ from . import Match, Rule
 
 def check(command):
     # "||" needs a different answer, so leave commands that mix the two.
-    if "&&" in command.operators and "||" not in command.operators:
+    operators = set(command.operators)
+    if "&&" in operators and "||" not in operators:
         # A pipe has to stay on one line, so only split when there are none.
-        only_and = set(command.operators) == {"&&"}
-        suggestion = "\n".join(command.segments) if only_and else ""
+        can_split = operators <= {"&&", ";"}
+        suggestion = "\n".join(command.segments) if can_split else ""
         yield Match(command.text, suggestion, "Run each command on its own line")
 
 
