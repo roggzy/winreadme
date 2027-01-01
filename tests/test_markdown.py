@@ -169,3 +169,25 @@ def test_non_shell_html_is_not_checked(tag):
     if tag == "code":
         example = f"<pre>{example}</pre>"
     assert check_text(example) == []
+
+
+@pytest.mark.parametrize("level", range(1, 7))
+def test_html_headings_use_their_level(level):
+    text = f"# App\n<h{level}>Install</h{level}>\n```bash\nls\n```"
+    (block,) = parse_blocks(text)
+    outer = ((1, "App"),) if level > 1 else ()
+    assert block.headings == outer + ((2, "Install"),)
+
+
+def test_html_heading_with_attributes_limits_platform_scope():
+    from winreadme.checker import check_text
+
+    command = "\n\nFirst, create the file:\n\n```bash\ntouch a.txt\n```\n"
+    text = '<H2 align="center">macOS</H2>' + command + "## General" + command
+    (finding,) = check_text(text)
+    assert finding.line == 13
+
+
+def test_html_examples_and_mismatched_tags_are_not_headings():
+    _, block = parse_blocks("```html\n<h2>macOS</h2>\n```\n<h2>Linux</h3>\n```bash\nls\n```")
+    assert block.headings == ()

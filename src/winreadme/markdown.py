@@ -7,6 +7,7 @@ from typing import List, Optional, Tuple
 
 _FENCE = re.compile(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)?(`{3,}|~{3,})\s*(.*)$")
 _HEADING = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
+_HTML_HEADING = re.compile(r"^ {0,3}<h([1-6])(?:\s[^>]*)?>(.*?)</h\1>\s*$", re.IGNORECASE)
 _SETEXT = re.compile(r"^ {0,3}(=+|-+)\s*$")
 _DIVIDER = re.compile(r"^ {0,3}([-*_])(?:\s*\1){2,}\s*$")
 _LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
@@ -168,16 +169,19 @@ def parse_blocks(text: str) -> List[Block]:
 
         goes_on = bool(prose) and last_prose_number == number - 1
         heading = _HEADING.match(line)
-        setext = _SETEXT.match(line)
-        if setext and goes_on and not in_list and quoted == prose_quoted:
-            level = 1 if setext.group(1).startswith("=") else 2
+        html_heading = _HTML_HEADING.match(line)
+        setext = _SETEXT.match(line) if goes_on and not in_list and quoted == prose_quoted else None
+        if setext or heading or html_heading:
+            if setext:
+                level = 1 if setext.group(1).startswith("=") else 2
+                at, title = number - 1, prose[-1]
+            elif heading:
+                level, at, title = len(heading.group(1)), number, heading.group(2)
+            else:
+                level, at = int(html_heading.group(1)), number
+                title = unescape(re.sub(r"<[^>]+>", "", html_heading.group(2))).strip()
             headings = [h for h in headings if h[0] < level]
-            headings.append((level, number - 1, prose[-1]))
-            prose, waiting = [], None
-        elif heading:
-            level = len(heading.group(1))
-            headings = [h for h in headings if h[0] < level]
-            headings.append((level, number, heading.group(2)))
+            headings.append((level, at, title))
             prose, waiting = [], None
             in_list = False
         elif line.strip():
