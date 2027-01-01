@@ -172,6 +172,7 @@ that changed.
 | `rm-force` | `rm -rf dist` | `Remove-Item -Recurse -Force dist` |
 | `set-variable` | `VERSION=1.2.3` | `$env:VERSION = "1.2.3"` |
 | `shell-script` | `./install.sh` | Use Git Bash or WSL |
+| `subshell` | `(cd app && npm install)` | `Push-Location app`, then `npm install`, then `Pop-Location` |
 | `sudo` | `sudo npm install -g app` | PowerShell opened as administrator |
 | `tilde-path` | `python ~/tools/setup.py` | `python $HOME/tools/setup.py` |
 | `touch` | `touch .env` | `New-Item -ItemType File .env` |

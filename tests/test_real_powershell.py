@@ -106,6 +106,18 @@ def test_suggestion_works_where_the_original_fails(tmp_path, rule_id, command, p
     assert output.endswith(expected)
 
 
+def test_subshell_runs_in_the_folder_then_returns(tmp_path):
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "where.txt").write_text("inside")
+    (tmp_path / "where.txt").write_text("outside")
+    command = "(cd app && cat where.txt)"
+    assert run(command, tmp_path).returncode != 0
+    (suggestion,) = suggestions("subshell", command)
+    result = run(f"{suggestion}\ncat where.txt", tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["inside", "outside"]
+
+
 def test_echo_suggestions_write_utf8_with_a_single_bom(tmp_path):
     (write,) = suggestions("echo-to-file", 'echo "café" > menu.txt')
     (append,) = suggestions("echo-to-file", "echo '茶' >> menu.txt")
