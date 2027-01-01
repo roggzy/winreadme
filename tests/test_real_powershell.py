@@ -139,7 +139,7 @@ def test_json_suggestions_arrive_in_one_piece(tmp_path, text):
     assert json.loads(arrives(suggestion)) == json.loads(text)
 
 
-@pytest.mark.parametrize("command", ["chmod +x run.sh", "echo one \\\n  --two", "echo hello &", "./install.sh"])
+@pytest.mark.parametrize("command", ["chmod +x run.sh", "cd -", "echo one \\\n  --two", "echo hello &", "./install.sh"])
 def test_original_fails(tmp_path, command):
     assert run(command, tmp_path).returncode != 0
 
