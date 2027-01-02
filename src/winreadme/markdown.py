@@ -20,7 +20,7 @@ _QUOTE = re.compile(r"^ {0,3}> ?")
 
 @dataclass
 class Block:
-    """One fenced or HTML code block."""
+    """One fenced, indented, or HTML code block."""
 
     language: str
     # (line number in the document, text) for each line inside the block
@@ -100,6 +100,66 @@ def _read_pre(block: Block, lines: List[str], index: int, quoted: bool) -> int:
     return index
 
 
+def _strip_indent(line: str) -> Optional[str]:
+    """Remove four columns of leading spaces or tabs, or return None."""
+    columns = 0
+    for pos, char in enumerate(line):
+        if char == " ":
+            columns += 1
+        elif char == "\t":
+            columns += 4 - (columns % 4)
+        else:
+            return None
+        if columns >= 4:
+            return " " * (columns - 4) + line[pos + 1 :]
+    return None
+
+
+def _read_indented(block: Block, lines: List[str], index: int, quoted: bool) -> int:
+    """Read a four-space indented code block starting at index."""
+    pending_blanks: List[Tuple[int, str]] = []
+    while index < len(lines):
+        line = lines[index]
+        if quoted:
+            line, still_quoted = _unquote(line)
+            if not still_quoted:
+                break
+        if not line.strip():
+            # Keep a blank line only when another indented line follows it.
+            dedented = _strip_indent(line)
+            pending_blanks.append((index + 1, dedented if dedented is not None else ""))
+            index += 1
+            continue
+        dedented = _strip_indent(line)
+        if dedented is None:
+            break
+        block.lines.extend(pending_blanks)
+        pending_blanks.clear()
+        block.lines.append((index + 1, dedented))
+        index += 1
+    return index
+
+
+def _start_block(
+    language: str,
+    headings: List[Tuple[int, int, str]],
+    prose: List[str],
+) -> Block:
+    ignored = None
+    if prose:
+        directive = _IGNORE.search(prose[-1])
+        if directive:
+            names = directive.group(1) if directive.group(1) is not None else directive.group(2)
+            ignored = frozenset(re.findall(r"[\w-]+", names or ""))
+            prose.pop()
+    return Block(
+        language=language,
+        headings=tuple((at, title) for _, at, title in headings),
+        lead_in=prose[-1] if prose else "",
+        ignored=ignored,
+    )
+
+
 def parse_blocks(text: str) -> List[Block]:
     blocks: List[Block] = []
     headings: List[Tuple[int, int, str]] = []  # (level, line number, title)
@@ -138,23 +198,32 @@ def parse_blocks(text: str) -> List[Block]:
             continue
 
         line, quoted = _unquote(line)
+        goes_on = bool(prose) and last_prose_number == number - 1
+        continues_prose = goes_on and quoted == prose_quoted
+        in_current_list = in_list and quoted == prose_quoted
+        indented = _strip_indent(line)
+        if (
+            indented is not None
+            and indented.strip()
+            and not continues_prose
+            and not in_current_list
+            and not _LIST_ITEM.match(line)
+        ):
+            block = _start_block("", headings, prose)
+            blocks.append(block)
+            prose, waiting = [], None
+            index = _read_indented(block, lines, index - 1, quoted)
+            waiting, block = block, None
+            continue
         opening = _FENCE.match(line)
         # Text such as ```code``` on one line is not the start of a block.
         if opening and (opening.group(1)[0] == "`" and "`" in opening.group(2)):
             opening = None
         if opening or _PRE.match(line):
-            ignored = None
-            if prose:
-                directive = _IGNORE.search(prose[-1])
-                if directive:
-                    names = directive.group(1) if directive.group(1) is not None else directive.group(2)
-                    ignored = frozenset(re.findall(r"[\w-]+", names or ""))
-                    prose.pop()
-            block = Block(
-                language=_language(opening.group(2)) if opening else "",
-                headings=tuple((at, title) for _, at, title in headings),
-                lead_in=prose[-1] if prose else "",
-                ignored=ignored,
+            block = _start_block(
+                _language(opening.group(2)) if opening else "",
+                headings,
+                prose,
             )
             blocks.append(block)
             prose, waiting = [], None
@@ -165,8 +234,6 @@ def parse_blocks(text: str) -> List[Block]:
                 index = _read_pre(block, lines, index - 1, quoted)
                 waiting, block = block, None
             continue
-
-        goes_on = bool(prose) and last_prose_number == number - 1
         heading = _HEADING.match(line)
         setext = _SETEXT.match(line)
         if setext and goes_on and not in_list and quoted == prose_quoted:

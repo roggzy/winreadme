@@ -169,3 +169,95 @@ def test_non_shell_html_is_not_checked(tag):
     if tag == "code":
         example = f"<pre>{example}</pre>"
     assert check_text(example) == []
+
+
+def test_indented_code_block_reports_command_on_original_line():
+    from winreadme.checker import check_text
+
+    text = "Run this:\n\n    touch a.txt\n"
+    (finding,) = check_text(text)
+    assert finding.line == 3
+    assert finding.rule_id == "touch"
+    assert finding.found == "touch a.txt"
+
+
+def test_tab_and_mixed_indented_code_blocks_preserve_extra_indent():
+    text = "# Setup\n\n\ttouch a.txt\n  \trm -rf dist\n\nDone.\n"
+    (block,) = parse_blocks(text)
+    assert block.language == ""
+    assert block.headings == ((1, "Setup"),)
+    assert block.follow_up == "Done."
+    assert block.lines == [(3, "touch a.txt"), (4, "rm -rf dist")]
+
+    python_text = "Example:\n\n    def greet():\n        return 1\n"
+    (py_block,) = parse_blocks(python_text)
+    assert py_block.lines == [(3, "def greet():"), (4, "    return 1")]
+
+
+def test_indented_block_keeps_internal_blank_lines_only():
+    text = "Run:\n\n    touch a.txt\n\n    touch b.txt\n\nNext.\n"
+    (block,) = parse_blocks(text)
+    assert block.lines == [(3, "touch a.txt"), (4, ""), (5, "touch b.txt")]
+    assert (block.lead_in, block.follow_up) == ("Run:", "Next.")
+
+
+def test_indented_text_without_blank_line_does_not_start_a_block():
+    text = "Run this\n    touch a.txt\n"
+    assert parse_blocks(text) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "- First step\n\n    touch a.txt\n",
+        "10. First step\n\n    touch a.txt\n",
+        "- First step\n    - Nested step\n\n        touch a.txt\n",
+        "- First step\n\n  ```bash\n  ls\n  ```\n\n    touch a.txt\n",
+        "    - touch a.txt\n",
+        "Run this:\n\n   touch a.txt\n",
+        "Run this:\n\n    \n\nNext.\n",
+    ],
+)
+def test_indented_text_in_lists_or_under_four_spaces_is_not_a_code_block(text):
+    from winreadme.checker import check_text
+
+    assert check_text(text) == []
+
+
+def test_indented_block_after_list_ends_is_checked():
+    from winreadme.checker import check_text
+
+    text = "- First step\n\nRun this:\n\n    touch a.txt\n"
+    (finding,) = check_text(text)
+    assert finding.line == 5
+    assert finding.found == "touch a.txt"
+
+
+def test_indented_non_shell_and_quoted_indented_blocks():
+    from winreadme.checker import check_text
+
+    assert check_text("Example:\n\n    def greet():\n        return 1\n") == []
+    assert check_text("Example:\n\n    ```bash\n    touch a.txt\n    ```\n") == []
+    assert check_text("Example:\n\n    echo \"touch a.txt\"\n") == []
+
+    quoted = "> Run this:\n>\n>     touch a.txt\n\nAfter.\n"
+    (block,) = parse_blocks(quoted)
+    assert block.lines == [(3, "touch a.txt")]
+    assert (block.lead_in, block.follow_up) == ("Run this:", "After.")
+    (finding,) = check_text(quoted)
+    assert finding.line == 3
+    assert finding.rule_id == "touch"
+
+    unquoted_after_list = "> - Item\n\n    touch a.txt\n"
+    (finding,) = check_text(unquoted_after_list)
+    assert finding.line == 3
+    assert finding.found == "touch a.txt"
+
+
+def test_indented_block_respects_ignore_directive_and_unix_heading():
+    from winreadme.checker import check_text
+
+    ignored = "Run this:\n<!-- winreadme: ignore touch -->\n\n    touch a.txt\n"
+    assert check_text(ignored) == []
+    unix_only = "## macOS\n\n    touch a.txt\n"
+    assert check_text(unix_only) == []
