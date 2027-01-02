@@ -205,6 +205,37 @@ def test_folder_without_markdown(tmp_path, capsys):
     assert "no Markdown files" in capsys.readouterr().err
 
 
+def test_disable_turns_off_one_rule(tmp_path, capsys):
+    path = write(
+        tmp_path,
+        "README.md",
+        "```bash\nnpm install && npm start\nsudo npm install -g app\n```\n",
+    )
+    assert main(["--disable", "and-operator", str(path)]) == 1
+    output = capsys.readouterr().out
+    assert "[sudo]" in output
+    assert "[and-operator]" not in output
+    assert "Found 1 problem in 1 file." in output
+
+
+def test_disable_can_be_used_more_than_once(tmp_path, capsys):
+    path = write(
+        tmp_path,
+        "README.md",
+        "```bash\nnpm install && npm start\nsudo npm install -g app\n```\n",
+    )
+    assert main(["--disable", "and-operator", "--disable", "sudo", str(path)]) == 0
+    assert "No Windows problems found in 1 file." in capsys.readouterr().out
+
+
+def test_unknown_disabled_rule(tmp_path, capsys):
+    path = write(tmp_path, "README.md", "```bash\nexport KEY=abc\n```\n")
+    assert main(["--disable", "not-a-rule", str(path)]) == 2
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert 'unknown rule "not-a-rule"' in output.err
+
+
 def test_list_rules(capsys):
     assert main(["--list-rules"]) == 0
     output = capsys.readouterr().out
