@@ -77,8 +77,9 @@ def test_github_report(tmp_path, capsys):
     assert main(["--format", "github", str(path)]) == 1
     output = capsys.readouterr()
     assert output.err == ""
+    name = str(path).replace(":", "%3A")  # the colon in C:\ on Windows
     assert output.out == (
-        f'::warning file={path},line=2,title=export::"export" doesn\'t work in PowerShell\n'
+        f'::warning file={name},line=2,title=export::"export" doesn\'t work in PowerShell\n'
     )
 
 
@@ -86,7 +87,8 @@ def test_github_escapes_special_characters(tmp_path, capsys):
     path = write(tmp_path, "a,b%.md", "```bash\nexport KEY=abc\n```\n")
     assert main(["--format", "github", str(path)]) == 1
     line = capsys.readouterr().out.strip()
-    assert f"file={str(path).replace('%', '%25').replace(',', '%2C')}," in line
+    name = str(path).replace("%", "%25").replace(",", "%2C").replace(":", "%3A")
+    assert f"file={name}," in line
     assert line.endswith('::"export" doesn\'t work in PowerShell')
 
 
