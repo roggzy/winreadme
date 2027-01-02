@@ -55,6 +55,24 @@ def read_text(data: bytes) -> str:
     return data.decode("utf-8-sig", errors="replace")
 
 
+def _escape_data(text: str) -> str:
+    """Escape a workflow-command message the way GitHub asks."""
+    return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def _escape_property(text: str) -> str:
+    """Escape a workflow-command property, including commas and colons."""
+    return _escape_data(text).replace(":", "%3A").replace(",", "%2C")
+
+
+def format_github(finding: Finding) -> str:
+    """One warning line that GitHub can show beside the problem."""
+    path = _escape_property(finding.path)
+    title = _escape_property(finding.rule_id)
+    message = _escape_data(finding.message)
+    return f"::warning file={path},line={finding.line},title={title}::{message}"
+
+
 def format_finding(finding: Finding) -> str:
     def indent(label: str, text: str) -> str:
         first, *rest = text.splitlines() or [""]
@@ -79,7 +97,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     parser.add_argument("paths", nargs="*", default=["."], help="Markdown files or folders, or - to read from another command")
     parser.add_argument(
-        "--format", choices=["text", "json"], default="text", help="report format (default: text)"
+        "--format",
+        choices=["text", "json", "github"],
+        default="text",
+        help="report format (default: text)",
     )
     parser.add_argument(
         "--exclude",
@@ -147,6 +168,11 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     if options.format == "json":
         print(json.dumps([asdict(finding) for finding in findings]))
+        return 1 if findings else 0
+
+    if options.format == "github":
+        for finding in findings:
+            print(format_github(finding))
         return 1 if findings else 0
 
     for finding in findings:

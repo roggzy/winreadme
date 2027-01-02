@@ -125,6 +125,9 @@ This prints a JSON array with one object per problem and no summary. Each object
 has `path`, `line`, `rule_id`, `message`, `found`, `suggestion` and `note`.
 If there are no problems, the output is `[]`. The exit codes stay the same.
 
+In your own GitHub workflow, use `--format github` to show each problem as a warning
+next to its line in the pull request.
+
 ### Run it on every pull request
 
 Save this as `.github/workflows/winreadme.yml`. The action works on Ubuntu and Windows. `paths` is optional and defaults to the whole repository.

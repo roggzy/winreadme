@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from winreadme.cli import main
+from winreadme.checker import Finding
+from winreadme.cli import format_github, main
 from winreadme.rules import load_rules
 
 
@@ -69,6 +70,46 @@ def test_json_clean_file(tmp_path, capsys):
     path = write(tmp_path, "README.md", "```bash\nnpm start\n```\n")
     assert main(["--format", "json", str(path)]) == 0
     assert json.loads(capsys.readouterr().out) == []
+
+
+def test_github_report(tmp_path, capsys):
+    path = write(tmp_path, "README.md", "```bash\nexport KEY=abc\n```\n")
+    assert main(["--format", "github", str(path)]) == 1
+    output = capsys.readouterr()
+    assert output.err == ""
+    name = str(path).replace(":", "%3A")  # the colon in C:\ on Windows
+    assert output.out == (
+        f'::warning file={name},line=2,title=export::"export" doesn\'t work in PowerShell\n'
+    )
+
+
+def test_github_escapes_special_characters(tmp_path, capsys):
+    path = write(tmp_path, "a,b%.md", "```bash\nexport KEY=abc\n```\n")
+    assert main(["--format", "github", str(path)]) == 1
+    line = capsys.readouterr().out.strip()
+    name = str(path).replace("%", "%25").replace(",", "%2C").replace(":", "%3A")
+    assert f"file={name}," in line
+    assert line.endswith('::"export" doesn\'t work in PowerShell')
+
+
+def test_github_escapes_line_breaks():
+    finding = Finding("README.md", 4, "and-operator", "one\ntwo\rthree%", "x", "")
+    assert format_github(finding) == (
+        "::warning file=README.md,line=4,title=and-operator::one%0Atwo%0Dthree%25"
+    )
+
+
+def test_github_clean_file(tmp_path, capsys):
+    path = write(tmp_path, "README.md", "```bash\nnpm start\n```\n")
+    assert main(["--format", "github", str(path)]) == 0
+    assert capsys.readouterr().out == ""
+
+
+def test_github_missing_path(tmp_path, capsys):
+    assert main(["--format", "github", str(tmp_path / "missing.md")]) == 2
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert "can't find" in output.err
 
 
 def test_json_missing_path(tmp_path, capsys):
