@@ -108,6 +108,20 @@ def test_suggestion_works_where_the_original_fails(tmp_path, rule_id, command, p
     assert output.endswith(expected)
 
 
+def test_command_v_finds_executable(tmp_path):
+    command = "command -v cmd.exe"
+    # PowerShell may try Get-Command for "command" and return no matches
+    # without an error. Check whether it actually found the executable.
+    original = run(f"({command}).Name", tmp_path)
+    assert original.returncode != 0 or original.stdout.strip().lower() != "cmd.exe"
+
+    (suggestion,) = suggestions("command-v", command)
+    # Check the resolved name directly instead of relying on table formatting.
+    result = run(f"({suggestion}).Name", tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip().lower() == "cmd.exe"
+
+
 def test_echo_suggestions_write_utf8_with_a_single_bom(tmp_path):
     (write,) = suggestions("echo-to-file", 'echo "café" > menu.txt')
     (append,) = suggestions("echo-to-file", "echo '茶' >> menu.txt")

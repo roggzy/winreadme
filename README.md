@@ -155,6 +155,7 @@ that changed.
 | `backticks` | ``echo `whoami` `` | `echo $(whoami)` |
 | `basename-dirname` | `basename docs/guide.md` | `Split-Path -Leaf docs/guide.md` |
 | `chmod-execute` | `chmod +x run.sh` | Not needed |
+| `command-v` | `command -v node` | `Get-Command node` |
 | `cp-several` | `cp a.txt b.txt backup` | `Copy-Item a.txt, b.txt backup` |
 | `curl` | `curl -fsSL https://example.com/file` | `curl.exe -fsSL https://example.com/file` |
 | `dev-null` | `npm test 2>/dev/null` | `npm test 2>$null` |
