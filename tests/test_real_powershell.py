@@ -152,7 +152,7 @@ def test_the_note_about_a_variable_in_json_works(tmp_path):
     assert json.loads(result.stdout) == {"name": "Ada"}
 
 
-@pytest.mark.parametrize("command", ["chmod +x run.sh", "echo one \\\n  --two", "echo hello &", "./install.sh"])
+@pytest.mark.parametrize("command", ["chmod +x run.sh", "cd -", "echo one \\\n  --two", "echo hello &", "./install.sh"])
 def test_original_fails(tmp_path, command):
     assert run(command, tmp_path).returncode != 0
 

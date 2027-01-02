@@ -69,6 +69,7 @@ activate-venv       Python virtual environments are activated differently on Win
 and-operator        "&&" doesn't work in Windows PowerShell 5.1
 backticks           PowerShell doesn't run a command inside backticks
 basename-dirname    PowerShell has no "basename" or "dirname" command
+cd-previous         "cd -" doesn't go to the previous folder in PowerShell
 chmod-execute       Windows has no "chmod" command
 cp-several          PowerShell needs commas between several files
 curl                In Windows PowerShell, "curl" is not the real curl command
@@ -154,6 +155,7 @@ that changed.
 | `and-operator` | `npm install && npm start` | One command per line |
 | `backticks` | ``echo `whoami` `` | `echo $(whoami)` |
 | `basename-dirname` | `basename docs/guide.md` | `Split-Path -Leaf docs/guide.md` |
+| `cd-previous` | `cd -` | Use `Push-Location` / `Pop-Location` |
 | `chmod-execute` | `chmod +x run.sh` | Not needed |
 | `cp-several` | `cp a.txt b.txt backup` | `Copy-Item a.txt, b.txt backup` |
 | `curl` | `curl -fsSL https://example.com/file` | `curl.exe -fsSL https://example.com/file` |
