@@ -1,0 +1,6 @@
+- id: winreadme
+  name: winreadme
+  description: Find README commands that break in Windows PowerShell.
+  entry: winreadme
+  language: python
+  types: [markdown]

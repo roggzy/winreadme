@@ -11,6 +11,20 @@ from helpers import suggestions
         ("npm test >/dev/null 2>/dev/null", "npm test >$null 2>$null"),
         ('echo ">/dev/null" >/dev/null', 'echo ">/dev/null" >$null'),
         ("npm test 2>/dev/null | more", "npm test 2>$null"),
+        ("curl -s -o /dev/null https://example.com", "curl -s -o NUL https://example.com"),
+        ("curl.exe -s -o /dev/null https://example.com", "curl.exe -s -o NUL https://example.com"),
+        (
+            "curl -s --output /dev/null https://example.com",
+            "curl -s --output NUL https://example.com",
+        ),
+        (
+            "curl.exe -s --output /dev/null https://example.com",
+            "curl.exe -s --output NUL https://example.com",
+        ),
+        (
+            "curl.exe -s --output=/dev/null https://example.com",
+            "curl.exe -s --output=NUL https://example.com",
+        ),
     ],
 )
 def test_flags(command, expected):
@@ -30,6 +44,11 @@ def test_flags(command, expected):
         "npm test 2>$null",
         "npm test # >/dev/null",
         "npm test &>/dev/null",
+        "curl -o /dev/null.log https://example.com",
+        "curl -o out.txt https://example.com",
+        'curl -d "-o /dev/null" https://example.com',
+        "wget -o /dev/null https://example.com",
+        "echo curl -o /dev/null",
     ],
 )
 def test_leaves_alone(command):

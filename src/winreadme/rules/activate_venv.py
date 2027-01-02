@@ -1,9 +1,11 @@
 """source venv/bin/activate"""
 
+import re
+
 from ..shell import split_words
 from . import Match, Rule
 
-ENDING = "/bin/activate"
+ACTIVATION = re.compile(r"(.*/)?bin/activate(?:\.fish)?")
 
 
 def check(command):
@@ -12,9 +14,16 @@ def check(command):
         if len(words) != 2 or words[0] not in ("source", "."):
             continue
         path = words[1].strip("\"'")
-        if path.endswith(ENDING):
-            folder = path[: -len(ENDING)].replace("/", "\\")
-            yield Match(segment, folder + r"\Scripts\Activate.ps1")
+        match = ACTIVATION.fullmatch(path)
+        if match:
+            folder = (match.group(1) or "").replace("/", "\\")
+            if any(mark in folder for mark in ("$", "`", '"')):
+                yield Match(segment, note="Use the actual environment folder in PowerShell.")
+                continue
+            script = folder + r"Scripts\Activate.ps1"
+            if any(char.isspace() for char in folder):
+                script = f'& "{script}"'
+            yield Match(segment, script)
 
 
 RULE = Rule(

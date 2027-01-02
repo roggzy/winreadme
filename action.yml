@@ -1,0 +1,54 @@
+name: winreadme
+description: Find README commands that break in Windows PowerShell.
+
+branding:
+  icon: terminal
+  color: blue
+
+inputs:
+  paths:
+    description: Files or folders to check. Defaults to the whole repository.
+    required: false
+    default: "."
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v6
+      with:
+        python-version: "3.13"
+    - name: Install winreadme
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: python -m pip install "$ACTION_PATH"
+    - name: Check the docs
+      if: runner.os != 'Windows'
+      shell: bash
+      env:
+        INPUT_PATHS: ${{ inputs.paths }}
+      run: |
+        set -euo pipefail
+        paths="${INPUT_PATHS:-}"
+        if [ -z "${paths//[[:space:]]/}" ]; then
+          python -m winreadme .
+        else
+          # Read up to the end of the text, not only the first line. At the end, read
+          # returns 1, which is not an error here.
+          read -r -d '' -a args <<< "$paths" || true
+          python -m winreadme "${args[@]}"
+        fi
+    - name: Check the docs
+      if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        INPUT_PATHS: ${{ inputs.paths }}
+      run: |
+        $raw = $env:INPUT_PATHS
+        if ([string]::IsNullOrWhiteSpace($raw)) {
+          python -m winreadme .
+        } else {
+          $items = @($raw -split '\s+' | Where-Object { $_ -ne '' })
+          python -m winreadme @items
+        }
+        exit $LASTEXITCODE
