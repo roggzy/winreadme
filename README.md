@@ -207,7 +207,9 @@ Markdown files use `<!-- -->`. MDX files use `{/* */}`. The names come from
 ```
 
 The comments without rule names ignore every rule for that block. The others
-ignore only the rules you name.
+ignore only the rules you name. If a name isn't a rule, winreadme prints the
+file, comment line and unknown name to stderr. The warning doesn't change the
+report or exit code.
 
 ## Limits
 

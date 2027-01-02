@@ -1,7 +1,7 @@
 """Decide which code blocks to check, and run the rules on them."""
 
 from dataclasses import dataclass
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from .labels import is_unix_only, is_windows_only, mentions_windows
 from .markdown import Block, parse_blocks
@@ -50,10 +50,18 @@ class Finding:
     note: str = ""
 
 
-def check_text(text: str, path: str = "README.md") -> List[Finding]:
-    """Check one Markdown document."""
-    blocks = parse_blocks(text)
+def check_text(
+    text: str, path: str = "README.md", *, warnings: Optional[List[str]] = None
+) -> List[Finding]:
+    """Check one Markdown document, optionally collecting ignore warnings separately."""
+    ignore_comments: Dict[int, frozenset] = {}
+    blocks = parse_blocks(text, ignore_comments=ignore_comments if warnings is not None else None)
     rules = load_rules()
+    if warnings is not None and ignore_comments:
+        known = {rule.id for rule in rules}
+        for line, names in ignore_comments.items():
+            for name in sorted(names - known):
+                warnings.append(f"{path}:{line}: unknown rule '{name}' in winreadme: ignore")
     findings = []
     for block in blocks:
         if _is_for_unix(block) or _has_windows_version(block, blocks):

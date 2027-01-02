@@ -122,10 +122,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 2
 
     findings: List[Finding] = []
+    warnings: List[str] = []
     for document in documents:
-        findings += check_text(read_text(document.read_bytes()), str(document))
+        findings += check_text(read_text(document.read_bytes()), str(document), warnings=warnings)
     if from_command:
-        findings += check_text(read_text(sys.stdin.buffer.read()), "<stdin>")
+        findings += check_text(read_text(sys.stdin.buffer.read()), "<stdin>", warnings=warnings)
+    for warning in warnings:
+        print(warning, file=sys.stderr)
 
     if options.format == "json":
         print(json.dumps([asdict(finding) for finding in findings]))

@@ -65,6 +65,52 @@ def test_json_report(tmp_path, capsys):
     ]
 
 
+@pytest.mark.parametrize(
+    "intro, comment_line",
+    [
+        ("# Setup", 2),
+        ("# App\n- Tested on Linux\n---", 4),
+        ("# App\n> Tested on Linux\n---", 4),
+    ],
+    ids=["plain", "list-divider", "quote-divider"],
+)
+def test_unknown_ignore_warns_on_comment_line_without_changing_json(
+    tmp_path, capsys, intro, comment_line
+):
+    path = write(tmp_path, "README.md", (
+        f"{intro}\n<!-- winreadme: ignore tuch, export -->\n\n"
+        "```sh\nexport X=1\ntouch a.txt\n```\n"
+    ))
+    assert main(["--format", "json", str(path)]) == 1
+    output = capsys.readouterr()
+    assert output.err.splitlines() == [
+        f"{path}:{comment_line}: unknown rule 'tuch' in winreadme: ignore"
+    ]
+    (finding,) = json.loads(output.out)
+    assert (finding["rule_id"], finding["line"]) == ("touch", comment_line + 4)
+
+
+def test_unknown_ignore_in_stdin_is_only_a_warning(monkeypatch, capsys):
+    send(monkeypatch, b"# Setup\n{/* winreadme: ignore unknowwn */}\n")
+    assert main(["-", "--format", "json"]) == 0
+    output = capsys.readouterr()
+    assert json.loads(output.out) == []
+    assert output.err.strip() == "<stdin>:2: unknown rule 'unknowwn' in winreadme: ignore"
+
+
+def test_valid_blank_and_example_ignores_stay_quiet(tmp_path, capsys):
+    path = write(tmp_path, "guide.mdx", (
+        "{/* winreadme: ignore touch */}\n```sh\ntouch a\n```\n"
+        "<!-- winreadme: ignore -->\n<pre>touch b</pre>\n"
+        "```markdown\n<!-- winreadme: ignore tuch -->\n```\n"
+        "Example: `<!-- winreadme: ignore tuch -->`.\n"
+    ))
+    assert main([str(path)]) == 0
+    output = capsys.readouterr()
+    assert output.err == ""
+    assert "No Windows problems found" in output.out
+
+
 def test_json_clean_file(tmp_path, capsys):
     path = write(tmp_path, "README.md", "```bash\nnpm start\n```\n")
     assert main(["--format", "json", str(path)]) == 0
