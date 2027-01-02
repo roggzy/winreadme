@@ -12,7 +12,7 @@ def check(command):
     for segment in command.segments:
         words = split_words(segment)
         if words[0] == "chmod" and any(MAKES_EXECUTABLE.match(word) for word in words[1:]):
-            yield Match(segment, note="Skip this step: Windows files don't need it")
+            yield Match(segment, note="Skip this step: Windows files don't need it", skip=True)
 
 
 RULE = Rule("chmod-execute", 'Windows has no "chmod" command', check)

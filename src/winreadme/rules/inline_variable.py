@@ -2,7 +2,7 @@
 
 from ..powershell import read_assignment, set_variable
 from ..shell import split_words
-from . import Match, Rule
+from . import Match, Rule, fix_inner_command
 
 
 def check(command):
@@ -13,7 +13,9 @@ def check(command):
             lines.append(set_variable(*read_assignment(words.pop(0))))
         # With nothing after it, NAME=value only sets a shell variable.
         if lines and words:
-            yield Match(segment, "\n".join(lines + [" ".join(words)]))
+            suggestion, notes = fix_inner_command(" ".join(words), command.line, RULE)
+            replacement = "\n".join([*lines, suggestion]) if suggestion else ""
+            yield Match(segment, replacement, "\n".join(notes))
 
 
 RULE = Rule(

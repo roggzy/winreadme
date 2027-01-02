@@ -1,6 +1,7 @@
 """The ``winreadme`` command."""
 
 import argparse
+import codecs
 import json
 import os
 import sys
@@ -12,25 +13,46 @@ from . import __version__
 from .checker import Finding, check_text
 from .rules import load_rules
 
-MARKDOWN_SUFFIXES = {".md", ".markdown"}
+MARKDOWN_SUFFIXES = {".md", ".markdown", ".mdx"}
 SKIPPED_FOLDERS = {"node_modules", "venv", "env", "vendor", "dist", "build", "site-packages"}
 
 
-def find_documents(path: Path) -> List[Path]:
+def _excluded(path: Path, excludes: List[Path]) -> bool:
+    """True when path is one of the excluded files or sits inside an excluded folder."""
+    resolved = path.resolve()
+    for exclude in excludes:
+        if resolved == exclude or exclude in resolved.parents:
+            return True
+    return False
+
+
+def find_documents(path: Path, excludes: Optional[List[str]] = None) -> List[Path]:
     """Return the file itself, or every Markdown file in a folder."""
+    skipped = [Path(name.replace("\\", "/")).resolve() for name in excludes or []]
     if path.is_file():
-        return [path]
+        return [] if _excluded(path, skipped) else [path]
     documents = []
     for folder, subfolders, files in os.walk(path):
         subfolders[:] = sorted(
-            name for name in subfolders if name not in SKIPPED_FOLDERS and not name.startswith(".")
+            name
+            for name in subfolders
+            if name not in SKIPPED_FOLDERS
+            and (name == ".github" or not name.startswith("."))
+            and not _excluded(Path(folder, name), skipped)
         )
         documents += [
             Path(folder, name)
             for name in sorted(files)
             if Path(name).suffix.lower() in MARKDOWN_SUFFIXES
+            and not _excluded(Path(folder, name), skipped)
         ]
     return documents
+
+
+def read_text(data: bytes) -> str:
+    if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return data.decode("utf-16", errors="replace")
+    return data.decode("utf-8-sig", errors="replace")
 
 
 def format_finding(finding: Finding) -> str:
@@ -55,9 +77,16 @@ def main(argv: Optional[List[str]] = None) -> int:
         prog="winreadme",
         description="Find README commands that break in Windows PowerShell.",
     )
-    parser.add_argument("paths", nargs="*", default=["."], help="Markdown files or folders")
+    parser.add_argument("paths", nargs="*", default=["."], help="Markdown files or folders, or - to read from another command")
     parser.add_argument(
         "--format", choices=["text", "json"], default="text", help="report format (default: text)"
+    )
+    parser.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="skip a file or folder; repeat the option to skip more than one",
     )
     parser.add_argument(
         "--disable",
@@ -87,20 +116,34 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0
 
     documents: List[Path] = []
+    seen_documents = set()
     for name in options.paths:
+        if name == "-":
+            continue
         path = Path(name)
         if not path.exists():
             print(f"winreadme: can't find {name}", file=sys.stderr)
             return 2
-        documents += find_documents(path)
-    if not documents:
+        for document in find_documents(path, options.exclude):
+            resolved = document.resolve()
+            if resolved in seen_documents:
+                continue
+            seen_documents.add(resolved)
+            documents.append(document)
+    from_command = "-" in options.paths
+    if not documents and not from_command:
         print("winreadme: no Markdown files found", file=sys.stderr)
         return 2
 
     findings: List[Finding] = []
     for document in documents:
-        text = document.read_text(encoding="utf-8-sig", errors="replace")
-        findings += check_text(text, str(document), options.disable)
+        findings += check_text(
+            read_text(document.read_bytes()), str(document), options.disable
+        )
+    if from_command:
+        findings += check_text(
+            read_text(sys.stdin.buffer.read()), "<stdin>", options.disable
+        )
 
     if options.format == "json":
         print(json.dumps([asdict(finding) for finding in findings]))
@@ -108,7 +151,8 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     for finding in findings:
         print(format_finding(finding) + "\n")
-    files = f"{len(documents)} file" + ("" if len(documents) == 1 else "s")
+    checked = len(documents) + from_command
+    files = f"{checked} file" + ("" if checked == 1 else "s")
     if findings:
         problems = f"{len(findings)} problem" + ("" if len(findings) == 1 else "s")
         print(f"Found {problems} in {files}.")

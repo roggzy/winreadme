@@ -42,9 +42,10 @@ python -m pytest
 2. **Write a `check` function.** It gets one command and yields a `Match` for each
    problem. `command.segments` gives you the separate parts of `a && b` or `a | b`,
    and `split_words` splits one part into words.
-3. **Say it in plain English.** The message is one sentence about what goes wrong.
-   The suggestion holds only commands that work in Windows PowerShell 5.1. Use
-   `note` for advice.
+3. **Say it in plain English.** The `Rule` message is one sentence about what goes wrong.
+   The `suggestion` holds only commands that work in Windows PowerShell 5.1.
+   Use `note` for advice and `skip=True` when a step isn't needed on Windows.
+   Explain why the step can be left out in the `note`.
 4. **Add a test in `tests/rules/`.** Include commands that should be flagged, and
    similar ones that should *not* be.
 5. **Prove it, if it's safe to run.** Add a line to `tests/test_real_powershell.py`.
