@@ -64,6 +64,50 @@ def test_thematic_break_is_not_a_heading():
     (block,) = parse_blocks("Some prose.\n\n---\n\n```bash\nls\n```\n")
     assert block.headings == ()
 
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "- Tested on Linux\n---",
+        "1. Tested on Linux\n---",
+        "- Tested\n  on Linux\n---",
+        "- Tested\non Linux\n---",
+        "- Tested\n\n  Only on Linux\n---",
+        "- Tested on Linux\n===",
+        "> Tested on Linux\n---",
+        "> - Tested on Linux\n> ---",
+    ],
+)
+def test_a_line_under_a_list_or_a_quote_is_not_a_heading(text):
+    (block,) = parse_blocks(f"# App\n\n{text}\n```bash\ntouch a.txt\n```\n")
+    assert [title for _, title in block.headings] == ["App"]
+
+
+@pytest.mark.parametrize(
+    "text, line",
+    [
+        ("- Tested on Linux\n\nmacOS\n---", 4),
+        ("- Tested on Linux\n---\nmacOS\n---", 4),
+        ("- Tested on Linux\n***\nmacOS\n---", 4),
+        ("- - -\nmacOS\n---", 3),
+        ("- Tested on Linux\n# App\n  macOS\n---", 4),
+        ("> Tested on Linux\n\nmacOS\n---", 4),
+        ("> macOS\n> ---", 2),
+        ("-5 degrees\nmacOS\n---", 3),
+    ],
+)
+def test_an_underlined_heading_after_a_list_or_in_a_quote(text, line):
+    (block,) = parse_blocks(f"\n{text}\n```bash\ntouch a.txt\n```\n")
+    assert block.headings[-1] == (line, "macOS")
+
+
+def test_a_divider_under_a_list_does_not_hide_a_problem():
+    from winreadme.checker import check_text
+
+    text = "- Tested on Linux\n---\n```bash\ntouch a.txt\n```\n"
+    assert [finding.found for finding in check_text(text)] == ["touch a.txt"]
+
+
 def test_block_inside_a_quote():
     (block,) = parse_blocks("> **Note**\n> ```bash\n> touch a.txt\n> ```\n")
     assert block.language == "bash"

@@ -1,5 +1,7 @@
 """Splitting shell examples into commands."""
 
+import pytest
+
 from winreadme.markdown import parse_blocks
 from winreadme.shell import read_commands, split_comment, split_operators, split_words
 
@@ -61,6 +63,46 @@ def test_joins_continued_lines():
 
 def test_skips_heredoc_contents():
     assert commands("cat > .env <<EOF\nexport A=1\nEOF\nls") == ["cat > .env <<EOF", "ls"]
+
+
+@pytest.mark.parametrize(
+    "start",
+    ["cat <<EOF", "cat <<'EOF'", "cat <<-EOF", 'cat <<EOF > "$DIR/a b"', "KEYS=$(cat <<EOF"],
+)
+def test_a_heredoc_is_skipped_whatever_is_around_it(start):
+    assert commands(f"{start}\nexport A=1\nEOF\nls") == [start, "ls"]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "echo $((1<<4))",
+        'echo "$((1 << 4))"',
+        "((x = (y + 1) << z))",
+        'echo "a << b"',
+        "echo 'a <<EOF'",
+        'echo "$(date) << now"',
+    ],
+)
+def test_two_less_than_signs_in_a_sum_or_in_quotes_are_no_heredoc(command):
+    assert commands(f"{command}\ntouch a.txt") == [command, "touch a.txt"]
+
+
+def test_a_heredoc_after_a_sum_or_quotes_is_skipped():
+    start = 'echo $((1<<4)) "a << b" && cat <<EOF'
+    assert commands(f"{start}\nexport A=1\nEOF\nls") == [start, "ls"]
+
+
+def test_a_heredoc_in_quotes_ends_with_them():
+    message = "git commit -m \"$(cat <<'EOF'\nexport A=1\nEOF\n)\""
+    assert commands(f"{message}\ntouch a.txt") == [message, "touch a.txt"]
+
+
+def test_a_heredoc_in_quotes_that_do_not_close_is_skipped():
+    start = "git commit -m \"$(cat <<'EOF'"
+    contents = 'Say "it\'s here"\nexport A=1\nEOF'
+    assert commands(f"{start}\n{contents}\ntouch a.txt")[-1] == "touch a.txt"
+    assert "export A=1" not in commands(f"{start}\n{contents}\ntouch a.txt")
 
 
 def test_skips_script_files():

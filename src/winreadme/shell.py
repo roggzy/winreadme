@@ -48,6 +48,21 @@ def _has_open_quote(text: str) -> bool:
     return any(i == len(text) for i, _ in _scan(text))
 
 
+def _heredoc_end(code: str) -> str:
+    """The word that ends the heredoc in "cat <<EOF", or "" when there is none."""
+    for match in _HEREDOC.finditer(code):
+        before = code[: match.start()]
+        in_sum = before.rfind("((") > before.rfind("))")
+        in_command = before.rfind("$(") > before.rfind(")")
+        if in_sum or (_has_open_quote(before) and not in_command):
+            continue
+        end = match.group(2)
+        # In "$(cat <<EOF ...)" the quotes have brought the contents along already.
+        if end not in (line.strip() for line in code.splitlines()[1:]):
+            return end
+    return ""
+
+
 def split_comment(text: str) -> Tuple[str, str]:
     """Split "npm start  # run it" into the command and its comment."""
     for i, plain in _scan(text):
@@ -171,9 +186,7 @@ def read_commands(block: Block) -> List[Command]:
                     i = end + 1
                     break
 
-        heredoc = _HEREDOC.search(code)
-        if heredoc:
-            heredoc_end = heredoc.group(2)
+        heredoc_end = _heredoc_end(code)
         commands.append(
             Command(
                 text=code,

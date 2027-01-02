@@ -87,19 +87,64 @@ def _complete(rule: Rule, match: Match, matches: List[Tuple[Rule, Match]]) -> Tu
     suggestion, and the note says that it needs a change too.
     """
     suggestion, note = match.suggestion, match.note
-    if rule.whole_command:
-        fixes: Dict[str, str] = {}
-        for other_rule, other in matches:
-            if other_rule.whole_command:
-                continue
-            if other.suggestion or other.skip:
-                fixes.setdefault(other.found, other.suggestion)
-            elif other.found in suggestion and other.found not in fixes:
-                advice = f'Change "{other.found}" too, see {other_rule.id}'
-                note = f"{note}\n{advice}" if note else advice
-        suggestion = replace_commands(suggestion, fixes)
-        suggestion = "\n".join(line for line in suggestion.splitlines() if line.strip())
+    if not rule.whole_command or not suggestion:
+        return suggestion, note
+    if rule.id == "or-operator":
+        return _complete_or(suggestion, note, matches)
+    fixes: Dict[str, str] = {}
+    for other_rule, other in matches:
+        if other_rule.whole_command:
+            continue
+        if other.suggestion or other.skip:
+            fixes.setdefault(other.found, other.suggestion)
+        elif other.found in suggestion and other.found not in fixes:
+            advice = f'Change "{other.found}" too, see {other_rule.id}'
+            note = f"{note}\n{advice}" if note else advice
+    suggestion = replace_commands(suggestion, fixes)
+    suggestion = "\n".join(line for line in suggestion.splitlines() if line.strip())
     return suggestion, note
+
+
+def _complete_or(
+    suggestion: str, note: str, matches: List[Tuple[Rule, Match]]
+) -> Tuple[str, str]:
+    """Complete a "||" suggestion, whose fallback steps sit inside guards.
+
+    Every step in a "||" chain matters: a step with no executable replacement
+    must not be silently dropped, so there is no suggestion at all then. The
+    "&&" rule keeps its convention of dropping steps Windows does not need.
+    """
+    lines = suggestion.splitlines()
+    for other_rule, other in matches:
+        if other_rule.whole_command:
+            continue
+        if not other.suggestion:
+            advice = (
+                "One step has no Windows equivalent, so there is no "
+                "automatic suggestion"
+            )
+            return "", f"{note}\n{advice}" if note else advice
+        # Only replace a whole segment: the same text inside quotes is
+        # the reader's data, not a command to rewrite.
+        replaced = []
+        for line in lines:
+            guard = f"if (-not $?) {{ {other.found} }}"
+            if line == other.found:
+                replaced.extend(other.suggestion.splitlines())
+            elif line == guard:
+                if "\n" in other.suggestion:
+                    return "", note
+                replaced.append(f"if (-not $?) {{ {other.suggestion} }}")
+            else:
+                replaced.append(line)
+        lines = replaced
+    lines = [line for line in lines if line.strip()]
+    # A fallback guard needs the command before it. If that command has
+    # no Windows equivalent and was dropped, there is nothing safe to
+    # suggest for the whole command.
+    if lines and lines[0].startswith("if (-not $?)"):
+        return "", note
+    return "\n".join(lines), note
 
 
 def _is_shell(block: Block, commands: List[Command]) -> bool:

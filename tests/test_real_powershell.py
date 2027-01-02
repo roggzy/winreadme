@@ -57,7 +57,9 @@ def run(command, folder):
         ("export", 'export URL="$KEY:80"', "$env:URL", ":80"),
         ("set-variable", "KEY=abc", "$env:KEY", "abc"),
         ("inline-variable", "KEY=abc cmd /c echo hello", "$env:KEY", "hello\nabc"),
+        ("if-block", "if [ -f old.txt ]; then echo yes; fi", "", "yes"),
         ("and-operator", "echo one && echo two", "", "one\ntwo"),
+        ("or-operator", "cmd /c exit 1 || echo fallback", "", "fallback"),
         ("rm-force", "rm -rf old1 old2", "Test-Path old1, old2", "False\nFalse"),
         ("rm-force", "rm -rf {old1,old2}", "Test-Path old1, old2", "False\nFalse"),
         ("rm-force", "rm -f old.txt", "Test-Path old.txt", "False"),
@@ -133,10 +135,20 @@ def test_json_suggestions_arrive_in_one_piece(tmp_path, text):
         assert result.returncode == 0, result.stderr
         return result.stdout.strip()
 
-    command = f"python show.py '{text}'"
-    assert arrives(command) != text
-    (suggestion,) = suggestions("json-quotes", command)
-    assert json.loads(arrives(suggestion)) == json.loads(text)
+    in_double_quotes = text.replace("\\", "\\\\").replace('"', '\\"')
+    for command in (f"python show.py '{text}'", f'python show.py "{in_double_quotes}"'):
+        result = run(command.replace("python", f"& '{sys.executable}'", 1), tmp_path)
+        assert result.returncode != 0 or result.stdout.strip() != text
+        (suggestion,) = suggestions("json-quotes", command)
+        assert json.loads(arrives(suggestion)) == json.loads(text)
+
+
+def test_the_note_about_a_variable_in_json_works(tmp_path):
+    (tmp_path / "show.py").write_text("import sys\nprint(*sys.argv[1:], sep='\\n')\n")
+    command = r"""$env:NAME = 'Ada'; & 'PYTHON' show.py "{\`"name\`":\`"$env:NAME\`"}" """
+    result = run(command.replace("PYTHON", sys.executable), tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {"name": "Ada"}
 
 
 @pytest.mark.parametrize("command", ["chmod +x run.sh", "echo one \\\n  --two", "echo hello &", "./install.sh"])

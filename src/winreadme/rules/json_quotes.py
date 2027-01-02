@@ -1,6 +1,6 @@
 """curl.exe -d '{"name":"Ada"}' url"""
 
-from ..powershell import OWN_COMMANDS, escape_json, read_assignment
+from ..powershell import OWN_COMMANDS, escape_json, json_note, read_assignment
 from ..shell import split_words
 from . import Match, Rule
 
@@ -12,8 +12,9 @@ def check(command):
         if name.lower() in OWN_COMMANDS or name in ("curl", "export") or read_assignment(name):
             continue
         suggestion = escape_json(segment)
-        if suggestion != segment:
-            yield Match(segment, suggestion)
+        note = json_note(segment)
+        if suggestion != segment or note:
+            yield Match(segment, suggestion if suggestion != segment else "", note)
 
 
 RULE = Rule(

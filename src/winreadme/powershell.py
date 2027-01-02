@@ -56,31 +56,52 @@ OWN_COMMANDS = {
     "cat", "cd", "cp", "dir", "echo", "ls", "mkdir", "mv", "rm", "rmdir", "set", "sort", "tee",
     "printf", "write-host", "write-output", "set-content", "add-content", "new-item",
 }  # fmt: skip
-_JSON = re.compile(r"""'\s*[\[{][^']*"[^']*'""")
+JSON_NOTE = (
+    r"""PowerShell doesn't know \" inside double quotes. Write \`" there, and $env:NAME for $NAME"""
+)
+_JSON = re.compile(r'\s*[\[{].*"', re.DOTALL)
+_QUOTED = re.compile(r"""\\.|'[^']*'|"(?:\\.|[^"\\])*\"""", re.DOTALL)
+# What a backslash is for inside double quotes in bash. In front of anything else it stays.
+_ESCAPED = re.compile(r"""\\(["\\$`])""")
 
 
 def escape_json(text: str) -> str:
     """Write '{"a":1}' as '{\\"a\\":1}', which Windows PowerShell 5.1 passes on correctly."""
+    return _QUOTED.sub(lambda match: _escape(match) or match.group(), text)
 
-    def escape(match: "re.Match[str]") -> str:
-        json = match.group()
-        before = text[: match.start()]
-        # Leave it alone inside double quotes, or when somebody escaped it already.
-        if before.count('"') % 2 or re.search(r"""[\[{]\s*\\\"""", json):
-            return json
-        # With no space outside the quotes, PowerShell splits the text at those inside them.
-        # JSON ignores one behind the bracket. In a regex such as [^" ] it would change the meaning.
-        parts = json.split('"')
-        if (
-            re.search(r"\s", "".join(parts[1::2]))
-            and not re.search(r"\s", "".join(parts[::2]))
-            and json[2] != "^"
-        ):
-            json = f"{json[:2]} {json[2:]}"
-        # A backslash in front of a quote has to be doubled as well.
-        return re.sub(r'(\\*)"', lambda quote: quote.group(1) * 2 + '\\"', json)
 
-    return _JSON.sub(escape, text)
+def json_note(text: str) -> str:
+    """Advice for JSON in double quotes that has a variable in it."""
+    return JSON_NOTE if any(_escape(match) is None for match in _QUOTED.finditer(text)) else ""
+
+
+def _escape(match: "re.Match[str]") -> Optional[str]:
+    """Rewrite one quoted text if it is JSON. None means that it has a variable in it."""
+    quoted = match.group()
+    json = quoted[1:-1]
+    if quoted[0] == '"':
+        rest = _ESCAPED.sub("", json)
+        json = _ESCAPED.sub(r"\1", json)
+        if json.startswith("[^"):
+            return quoted  # a regex such as "[^\" ]"
+        joined = re.match(r"[^\s)]", match.string[match.end() :])
+        if _JSON.match(json) and (joined or "$" in rest or "`" in rest):
+            return None
+    # Leave it alone when somebody escaped it already.
+    if not _JSON.match(json) or re.search(r"""[\[{]\s*\\\"""", json):
+        return quoted
+    # With no space outside the quotes, PowerShell splits the text at those inside them.
+    # JSON ignores one behind the bracket. In a regex such as [^" ] it would change the meaning.
+    parts = json.split('"')
+    if (
+        re.search(r"\s", "".join(parts[1::2]))
+        and not re.search(r"\s", "".join(parts[::2]))
+        and json[1] != "^"
+    ):
+        json = f"{json[0]} {json[1:]}"
+    # A backslash in front of a quote has to be doubled as well.
+    json = re.sub(r'(\\*)"', lambda quote: quote.group(1) * 2 + '\\"', json)
+    return "'" + json.replace("'", "''") + "'"
 
 
 def as_list(items: List[str]) -> str:

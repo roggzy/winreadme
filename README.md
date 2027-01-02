@@ -76,6 +76,7 @@ dev-null            Windows PowerShell treats /dev/null as a file path
 echo-to-file        Windows PowerShell saves "echo ... >" as UTF-16, which many programs can't read
 export              "export" doesn't work in PowerShell
 git-brace           PowerShell changes an unquoted name such as "stash@{0}"
+if-block            PowerShell doesn't understand "if [ ... ]; then"
 inline-code-quotes  PowerShell 5.1 removes the double quotes from python -c and node -e code
 inline-variable     PowerShell can't set a variable in front of a command
 input-redirect      "<" doesn't read a file in Windows PowerShell 5.1
@@ -84,6 +85,7 @@ line-continuation   PowerShell doesn't continue lines with "\"
 mkdir-braces        PowerShell doesn't expand "{a,b}" in a path
 mkdir-several       PowerShell needs commas between several folders
 open                PowerShell has no "open" or "xdg-open" command
+or-operator         "||" doesn't work in Windows PowerShell 5.1
 pwd-volume          PowerShell needs quotes and braces around the current folder here
 realpath            PowerShell has no "realpath" or "readlink" command
 rm-force            PowerShell's "rm" doesn't understand "-rf" or "-f"
@@ -159,6 +161,7 @@ that changed.
 | `echo-to-file` | `echo "PORT=3000" > .env` | `Set-Content .env "PORT=3000"` |
 | `export` | `export KEY=abc` | `$env:KEY = "abc"` |
 | `git-brace` | `git stash pop stash@{0}` | `git stash pop "stash@{0}"` |
+| `if-block` | `if [ -f .env ]; then npm start; fi` | `if (Test-Path .env) { npm start }` |
 | `inline-code-quotes` | `python -c 'print("hi")'` | `python -c "print('hi')"` |
 | `inline-variable` | `PORT=3000 npm start` | `$env:PORT = "3000"`, then `npm start` |
 | `input-redirect` | `mysql app < schema.sql` | `Get-Content schema.sql \| mysql app` |
@@ -167,6 +170,7 @@ that changed.
 | `mkdir-braces` | `mkdir -p src/{api,web}` | `mkdir src/api, src/web` |
 | `mkdir-several` | `mkdir -p logs data` | `mkdir logs, data` |
 | `open` | `open http://localhost:3000` | `Start-Process http://localhost:3000` |
+| `or-operator` | `npm test \|\| echo failed` | `npm test`, then `if (-not $?) { echo failed }` |
 | `pwd-volume` | `docker run -v $PWD:/app node` | `docker run -v "${PWD}:/app" node` |
 | `realpath` | `realpath notes.txt` | `(Resolve-Path notes.txt).Path` |
 | `rm-force` | `rm -rf dist` | `Remove-Item -Recurse -Force dist` |
