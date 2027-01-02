@@ -90,6 +90,7 @@ dev-null            Windows PowerShell treats /dev/null as a file path
 echo-to-file        Windows PowerShell saves "echo ... >" as UTF-16, which many programs can't read
 export              "export" doesn't work in PowerShell
 git-brace           PowerShell changes an unquoted name such as "stash@{0}"
+git-diff-redirect   Windows PowerShell saves "git diff >" as UTF-16, so "git apply" rejects the patch
 if-block            PowerShell doesn't understand "if [ ... ]; then"
 inline-code-quotes  PowerShell 5.1 removes the double quotes from python -c and node -e code
 inline-variable     PowerShell can't set a variable in front of a command
@@ -178,6 +179,7 @@ that changed.
 | `echo-to-file` | `echo "PORT=3000" > .env` | `Set-Content .env "PORT=3000"` |
 | `export` | `export KEY=abc` | `$env:KEY = "abc"` |
 | `git-brace` | `git stash pop stash@{0}` | `git stash pop "stash@{0}"` |
+| `git-diff-redirect` | `git diff > fix.patch` | `git diff --output=fix.patch` |
 | `if-block` | `if [ -f .env ]; then npm start; fi` | `if (Test-Path .env) { npm start }` |
 | `inline-code-quotes` | `python -c 'print("hi")'` | `python -c "print('hi')"` |
 | `inline-variable` | `PORT=3000 npm start` | `$env:PORT = "3000"`, then `npm start` |
